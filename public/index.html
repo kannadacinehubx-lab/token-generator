@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Token Pickle Generator — Google OAuth on Vercel</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f19;
+      --card: rgba(17, 24, 39, 0.92);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --ok: #10b981;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 36px 20px 64px;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(99, 102, 241, 0.18), transparent 42%),
+        radial-gradient(circle at 80% 0%, rgba(16, 185, 129, 0.12), transparent 36%),
+        var(--bg);
+      color: var(--text);
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(99, 102, 241, 0.16);
+      color: #a5b4fc;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(26px, 4vw, 34px);
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      margin-bottom: 18px;
+    }
+    .redirect-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(99, 102, 241, 0.09);
+      border: 1px solid rgba(99, 102, 241, 0.28);
+      margin-bottom: 22px;
+    }
+    .redirect-meta {
+      min-width: 0;
+      flex: 1 1 260px;
+    }
+    .redirect-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #a5b4fc;
+      margin-bottom: 3px;
+    }
+    .redirect-uri {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      color: #f8fafc;
+      word-break: break-all;
+    }
+    .btn-small {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-small:hover { background: rgba(255, 255, 255, 0.14); }
+    .env-banner {
+      display: none;
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .env-banner.show { display: flex; }
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #cbd5e1;
+    }
+    .dropzone {
+      position: relative;
+      border: 1.5px dashed rgba(148, 163, 184, 0.35);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.025);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+      margin-bottom: 16px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(99, 102, 241, 0.08);
+    }
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .dropzone-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #f1f5f9;
+      margin-bottom: 3px;
+    }
+    .dropzone-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .status-msg {
+      display: none;
+      margin: -6px 0 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .status-msg.show { display: block; }
+    .status-msg.ok {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.32);
+      color: #a7f3d0;
+    }
+    .status-msg.warn {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+    }
+    .field {
+      margin-bottom: 14px;
+    }
+    label.field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #070a12;
+      color: #f8fafc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input[type="text"]:focus,
+    input[type="password"]:focus {
+      border-color: var(--accent);
+    }
+    .toggle-secret {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 5px 8px;
+      border-radius: 6px;
+    }
+    .toggle-secret:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .scopes-grid {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .scope-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      cursor: pointer;
+    }
+    .scope-item:hover {
+      border-color: rgba(99, 102, 241, 0.45);
+    }
+    .scope-item input {
+      margin-top: 3px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .scope-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f1f5f9;
+      display: block;
+    }
+    .scope-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: #94a3b8;
+      word-break: break-all;
+    }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .preset-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-btn:hover {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: rgba(99, 102, 241, 0.5);
+      color: #fff;
+    }
+    .url-preview-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #070a12;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .url-preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .url-preview-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+    }
+    .url-preview-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #a5b4fc;
+      word-break: break-all;
+    }
+    .submit-btn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 11px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.05s ease;
+    }
+    .submit-btn:hover { background: var(--accent-hover); }
+    .submit-btn:active { transform: translateY(1px); }
+    details summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      color: #e2e8f0;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details ol {
+      margin: 14px 0 0;
+      padding-left: 20px;
+      color: #cbd5e1;
+      font-size: 13.5px;
+      line-height: 1.75;
+    }
+    details code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #c7d2fe;
+    }
+    .privacy {
+      text-align: center;
+      font-size: 12.5px;
+      color: #64748b;
+      line-height: 1.55;
+      margin-top: 12px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <div class="eyebrow">Google OAuth 2.0 • Serverless</div>
+      <h1>Token Pickle Generator</h1>
+      <p class="subtitle">
+        Authorize Google Drive &amp; YouTube APIs in your browser and instantly download a Python-compatible
+        <code>token.pickle</code> file (plus Base64 and <code>token.json</code>).
+      </p>
+    </header>
+
+    <section class="card">
+      <div class="redirect-box">
+        <div class="redirect-meta">
+          <div class="redirect-label">Authorized Redirect URI (add in Google Cloud Console)</div>
+          <div class="redirect-uri" id="redirectUri">Loading...</div>
+        </div>
+        <button class="btn-small" type="button" id="copyRedirectBtn">Copy URI</button>
+      </div>
+
+      <form id="authForm" method="POST" action="/api/auth">
+        <input type="hidden" name="use_env" id="useEnvInput" value="0" />
+
+        <div class="env-banner" id="envBanner">
+          <div>
+            <strong>Server credentials detected:</strong> Using <code>GOOGLE_CLIENT_ID</code> and
+            <code>GOOGLE_CLIENT_SECRET</code> from Vercel Environment Variables.
+          </div>
+          <button class="btn-small" type="button" id="toggleCustomCredsBtn">Use custom credentials</button>
+        </div>
+
+        <div id="credsSection">
+          <h2 class="section-title">1. OAuth Credentials</h2>
+
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="credsFile" accept=".json,application/json" />
+            <div class="dropzone-title">Drop <code>credentials.json</code> here or click to browse</div>
+            <div class="dropzone-sub">Parsed locally in your browser to auto-fill Client ID and Client Secret.</div>
+          </div>
+          <div class="status-msg" id="uploadStatus"></div>
+
+          <div class="field">
+            <label class="field-label" for="clientId">Client ID</label>
+            <input type="text" id="clientId" name="client_id" placeholder="1234567890-abc.apps.googleusercontent.com" autocomplete="off" />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="clientSecret">Client Secret</label>
+            <div class="input-wrap">
+              <input type="password" id="clientSecret" name="client_secret" placeholder="GOCSPX-..." autocomplete="off" style="padding-right: 64px;" />
+              <button class="toggle-secret" type="button" id="toggleSecretBtn">Show</button>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="section-title" style="margin-top: 22px;">2. OAuth Scopes</h2>
+        <div class="preset-row">
+          <button class="preset-btn" type="button" id="presetFullBtn">Drive + YouTube (4 scopes)</button>
+          <button class="preset-btn" type="button" id="presetDriveFileBtn">Drive File Only (drive.file)</button>
+        </div>
+        <div class="scopes-grid">
+          <label class="scope-item">
+            <input type="checkbox" name="scopes" value="https://www.googleapis.com/auth/drive.file" />
+            <span>
+              <span class="scope-name">Google Drive File (recommended minimal access)</span>
+              <span class="scope-url">https://www.googleapis.com/auth/drive.file</span>
+            </span>
+          </label>
+          <label class="scope-item">
+            <input type="checkbox" name="scopes" value="https://www.googleapis.com/auth/drive" checked />
+            <span>
+              <span class="scope-name">Google Drive (full access)</span>
+              <span class="scope-url">https://www.googleapis.com/auth/drive</span>
+            </span>
+          </label>
+          <label class="scope-item">
+            <input type="checkbox" name="scopes" value="https://www.googleapis.com/auth/youtube.upload" checked />
+            <span>
+              <span class="scope-name">YouTube Upload</span>
+              <span class="scope-url">https://www.googleapis.com/auth/youtube.upload</span>
+            </span>
+          </label>
+          <label class="scope-item">
+            <input type="checkbox" name="scopes" value="https://www.googleapis.com/auth/youtube.readonly" checked />
+            <span>
+              <span class="scope-name">YouTube Read-Only</span>
+              <span class="scope-url">https://www.googleapis.com/auth/youtube.readonly</span>
+            </span>
+          </label>
+          <label class="scope-item">
+            <input type="checkbox" name="scopes" value="https://www.googleapis.com/auth/youtube.force-ssl" checked />
+            <span>
+              <span class="scope-name">YouTube Manage Account (Force SSL)</span>
+              <span class="scope-url">https://www.googleapis.com/auth/youtube.force-ssl</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="customScopes">Extra scopes (optional, space or comma separated)</label>
+          <input type="text" id="customScopes" name="custom_scopes" placeholder="https://www.googleapis.com/auth/drive.file" />
+        </div>
+
+        <button class="submit-btn" type="submit">Sign in with Google &amp; Generate token.pickle</button>
+
+        <div class="url-preview-box">
+          <div class="url-preview-head">
+            <span class="url-preview-label">Direct Google OAuth URL Preview</span>
+            <button class="btn-small" type="button" id="copyOauthUrlBtn">Copy OAuth URL</button>
+          </div>
+          <div class="url-preview-code" id="oauthUrlPreview">Enter a Client ID (or set GOOGLE_CLIENT_ID on Vercel) to preview the direct link.</div>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" style="padding: 20px 26px;">
+      <details>
+        <summary>
+          <span>Google Cloud Console Setup Guide</span>
+          <span style="color: #94a3b8; font-size: 12px;">Click to expand</span>
+        </summary>
+        <ol>
+          <li>Open Google Cloud Console and enable <strong>Google Drive API</strong> and <strong>YouTube Data API v3</strong>.</li>
+          <li>Configure the <strong>OAuth consent screen</strong> → choose <strong>External</strong> (for personal Gmail) and add your account under <strong>Test users</strong>.</li>
+          <li>Go to <strong>Credentials → Create Credentials → OAuth client ID</strong> and select <strong>Web application</strong> (not Desktop app).</li>
+          <li>Under <strong>Authorized redirect URIs</strong>, paste the exact callback URL shown at the top of this page (<code>.../oauth</code>).</li>
+          <li>Copy the <strong>Client ID</strong> and <strong>Client Secret</strong> (or download JSON and drop it above).</li>
+          <li>Optional: Set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in Vercel Environment Variables to enable one-click <code>/start</code> and bookmarkable direct OAuth URLs.</li>
+          <li>Optional: To skip weekly re-auth, publish the consent screen to <strong>In production</strong>.</li>
+        </ol>
+      </details>
+    </section>
+
+    <p class="privacy">
+      Stateless by design: no database, no logs, no token storage. The temporary HttpOnly OAuth cookie is cleared
+      immediately after Google redirects back.
+    </p>
+  </main>
+
+  <script>
+    const redirectUriEl = document.getElementById("redirectUri");
+    const copyRedirectBtn = document.getElementById("copyRedirectBtn");
+    const envBanner = document.getElementById("envBanner");
+    const credsSection = document.getElementById("credsSection");
+    const useEnvInput = document.getElementById("useEnvInput");
+    const toggleCustomCredsBtn = document.getElementById("toggleCustomCredsBtn");
+    const clientIdInput = document.getElementById("clientId");
+    const clientSecretInput = document.getElementById("clientSecret");
+    const toggleSecretBtn = document.getElementById("toggleSecretBtn");
+    const dropzone = document.getElementById("dropzone");
+    const credsFile = document.getElementById("credsFile");
+    const uploadStatus = document.getElementById("uploadStatus");
+    const authForm = document.getElementById("authForm");
+    const oauthUrlPreview = document.getElementById("oauthUrlPreview");
+    const copyOauthUrlBtn = document.getElementById("copyOauthUrlBtn");
+    const customScopesInput = document.getElementById("customScopes");
+    const presetFullBtn = document.getElementById("presetFullBtn");
+    const presetDriveFileBtn = document.getElementById("presetDriveFileBtn");
+
+    let currentRedirectUri = `${window.location.origin}/oauth`;
+    let envConfigured = false;
+    let envClientId = "";
+    let currentOauthUrl = "";
+    redirectUriEl.textContent = currentRedirectUri;
+
+    function getSelectedScopes() {
+      const seen = new Set();
+      const scopes = [];
+      authForm.querySelectorAll('input[name="scopes"]:checked').forEach((el) => {
+        if (!seen.has(el.value)) {
+          seen.add(el.value);
+          scopes.push(el.value);
+        }
+      });
+      const extra = customScopesInput.value.trim();
+      if (extra) {
+        extra.split(/[\s,]+/).forEach((s) => {
+          const scope = s.trim();
+          if (scope && !seen.has(scope)) {
+            seen.add(scope);
+            scopes.push(scope);
+          }
+        });
+      }
+      return scopes;
+    }
+
+    function updateOauthUrlPreview() {
+      const clientId = useEnvInput.value === "1" ? envClientId : clientIdInput.value.trim();
+      const scopes = getSelectedScopes();
+      if (!clientId || scopes.length === 0) {
+        currentOauthUrl = "";
+        oauthUrlPreview.textContent = "Enter a Client ID and select at least one scope to preview the direct Google OAuth URL.";
+        copyOauthUrlBtn.disabled = true;
+        return;
+      }
+      const params = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: currentRedirectUri,
+        scope: scopes.join(" "),
+        access_type: "offline",
+        response_type: "code",
+        prompt: "consent",
+      });
+      currentOauthUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+      oauthUrlPreview.textContent = currentOauthUrl;
+      copyOauthUrlBtn.disabled = false;
+    }
+
+    async function loadConfig() {
+      try {
+        const res = await fetch("/api/config", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.redirect_uri) {
+          currentRedirectUri = data.redirect_uri;
+          redirectUriEl.textContent = currentRedirectUri;
+        }
+        if (data.env_configured) {
+          envConfigured = true;
+          envClientId = data.client_id || "";
+          envBanner.classList.add("show");
+          credsSection.classList.add("hidden");
+          useEnvInput.value = "1";
+        }
+      } catch (_) {
+        // Fallback silently to origin-based redirect URI
+      }
+      updateOauthUrlPreview();
+    }
+    loadConfig();
+
+    copyOauthUrlBtn.addEventListener("click", async () => {
+      if (!currentOauthUrl) return;
+      await navigator.clipboard.writeText(currentOauthUrl);
+      const original = copyOauthUrlBtn.textContent;
+      copyOauthUrlBtn.textContent = "Copied!";
+      setTimeout(() => { copyOauthUrlBtn.textContent = original; }, 1800);
+    });
+
+    presetFullBtn.addEventListener("click", () => {
+      const defaults = new Set([
+        "https://www.googleapis.com/auth/drive",
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube.readonly",
+        "https://www.googleapis.com/auth/youtube.force-ssl",
+      ]);
+      authForm.querySelectorAll('input[name="scopes"]').forEach((el) => {
+        el.checked = defaults.has(el.value);
+      });
+      customScopesInput.value = "";
+      updateOauthUrlPreview();
+    });
+
+    presetDriveFileBtn.addEventListener("click", () => {
+      authForm.querySelectorAll('input[name="scopes"]').forEach((el) => {
+        el.checked = el.value === "https://www.googleapis.com/auth/drive.file";
+      });
+      customScopesInput.value = "";
+      updateOauthUrlPreview();
+    });
+
+    clientIdInput.addEventListener("input", updateOauthUrlPreview);
+    customScopesInput.addEventListener("input", updateOauthUrlPreview);
+    authForm.querySelectorAll('input[name="scopes"]').forEach((el) => {
+      el.addEventListener("change", updateOauthUrlPreview);
+    });
+
+    copyRedirectBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(currentRedirectUri);
+      const original = copyRedirectBtn.textContent;
+      copyRedirectBtn.textContent = "Copied!";
+      setTimeout(() => { copyRedirectBtn.textContent = original; }, 1800);
+    });
+
+    toggleCustomCredsBtn.addEventListener("click", () => {
+      const usingEnv = useEnvInput.value === "1";
+      if (usingEnv) {
+        useEnvInput.value = "0";
+        credsSection.classList.remove("hidden");
+        toggleCustomCredsBtn.textContent = "Use server credentials";
+      } else {
+        useEnvInput.value = "1";
+        credsSection.classList.add("hidden");
+        toggleCustomCredsBtn.textContent = "Use custom credentials";
+      }
+      updateOauthUrlPreview();
+    });
+
+    toggleSecretBtn.addEventListener("click", () => {
+      const isPassword = clientSecretInput.type === "password";
+      clientSecretInput.type = isPassword ? "text" : "password";
+      toggleSecretBtn.textContent = isPassword ? "Hide" : "Show";
+    });
+
+    function showStatus(msg, type) {
+      uploadStatus.textContent = msg;
+      uploadStatus.className = `status-msg show ${type}`;
+    }
+
+    function parseCredentialsJson(text) {
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        showStatus("Could not parse JSON file. Make sure you uploaded a valid Google credentials.json.", "warn");
+        return;
+      }
+
+      const web = data.web;
+      const installed = data.installed;
+      const block = web || installed;
+
+      if (!block || !block.client_id || !block.client_secret) {
+        showStatus("This JSON does not look like a Google OAuth client credentials file.", "warn");
+        return;
+      }
+
+      clientIdInput.value = block.client_id;
+      clientSecretInput.value = block.client_secret;
+      updateOauthUrlPreview();
+
+      if (installed && !web) {
+        showStatus(
+          "Loaded credentials, but this file is a Desktop app client. For Vercel, create a Web application OAuth client and add " +
+          currentRedirectUri + " to Authorized redirect URIs.",
+          "warn"
+        );
+        return;
+      }
+
+      const uris = Array.isArray(block.redirect_uris) ? block.redirect_uris : [];
+      if (!uris.includes(currentRedirectUri)) {
+        showStatus(
+          "Loaded Web client credentials. Reminder: add " + currentRedirectUri +
+          " to Authorized redirect URIs in Google Cloud Console if it is not added yet.",
+          "warn"
+        );
+        return;
+      }
+
+      showStatus("Loaded Web application credentials and verified redirect URI match.", "ok");
+    }
+
+    credsFile.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => parseCredentialsJson(String(reader.result || ""));
+      reader.readAsText(file);
+    });
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+    dropzone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => parseCredentialsJson(String(reader.result || ""));
+      reader.readAsText(file);
+    });
+
+    authForm.addEventListener("submit", (e) => {
+      const checkedScopes = authForm.querySelectorAll('input[name="scopes"]:checked').length;
+      const customScopes = document.getElementById("customScopes").value.trim();
+      if (checkedScopes === 0 && !customScopes) {
+        e.preventDefault();
+        alert("Please select at least one OAuth scope.");
+        return;
+      }
+
+      if (useEnvInput.value !== "1") {
+        if (!clientIdInput.value.trim() || !clientSecretInput.value.trim()) {
+          e.preventDefault();
+          alert("Please enter your Client ID and Client Secret (or upload credentials.json).");
+        }
+      } else if (!envConfigured) {
+        e.preventDefault();
+        alert("Server credentials are not configured.");
+      }
+    });
+  </script>
+</body>
+</html>

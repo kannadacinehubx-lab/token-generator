@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/*.py": {
+      "maxDuration": 15
+    }
+  },
+  "rewrites": [
+    { "source": "/oauth", "destination": "/api/callback" },
+    { "source": "/start", "destination": "/api/auth" }
+  ],
+  "headers": [
+    {
+      "source": "/(oauth|start|api/.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, private" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    }
+  ]
+}
